@@ -99,6 +99,7 @@ function resumen(rango) {
   r.pago = p => total(r.pagos.filter(x => x.pago === p));
   return r;
 }
+const NEGOCIO = 'Snack Energía';
 let productos = [], negocio = '', logo = '';
 function cargar() {
   productos = JSON.parse(Celular.leer('productos') || 'null') || [
@@ -106,7 +107,7 @@ function cargar() {
     { id: 2, nombre: 'Ensalada mediana', precio: 0 },
     { id: 3, nombre: 'Ensalada grande', precio: 0 }];
   moneda = Celular.leer('moneda') || 'Bs';
-  negocio = Celular.leer('negocio') || 'Snack Energía';
+  negocio = Celular.leer('negocio') || NEGOCIO;
   logo = Celular.leer('logo');
   if (!Celular.leer('ultimaCopia') && !Celular.leer('contarDesde')) Celular.guardar('contarDesde', hoy());
   document.documentElement.setAttribute('data-tema', Celular.leer('tema') || 'claro');
@@ -116,6 +117,12 @@ function marca() {
   const s = el('span', { className: 'marca' });
   s.innerHTML = '<svg width="100%" height="100%" aria-hidden="true"><use href="#logo"/></svg>';
   return s;
+}
+
+// En la entrada va el logo completo. Si el negocio puso otra imagen u otro nombre, se usa lo suyo.
+function marcaEntrada() {
+  if (!logo && negocio === NEGOCIO) return [el('div', { className: 'placa' }, el('img', { src: 'logo.webp', alt: negocio }))];
+  return [marca(), el('h1', { textContent: negocio })];
 }
 
 /* ---------- Registrar y anular ---------- */
@@ -659,7 +666,8 @@ function editarNegocio() {
   const nombre = el('input', { value: negocio, maxLength: 30 });
   let imagen = logo;
   abrir(el('h3', { textContent: 'Nombre y logo' }), elegirImagen(imagen, s => { imagen = s; }), el('label', {}, 'Nombre del negocio', nombre),
-    boton('Guardar', () => { Celular.guardar('negocio', nombre.value.trim()); Celular.guardar('logo', imagen); cargar(); cerrar(); pintar(); }));
+    boton('Guardar', () => { Celular.guardar('negocio', nombre.value.trim()); Celular.guardar('logo', imagen); cargar(); cerrar(); pintar(); }),
+    logo && boton('Volver al logo original', () => { Celular.guardar('logo', ''); cargar(); cerrar(); pintar(); }, 'sec'));
 }
 function editarMoneda() {
   const simbolo = el('input', { value: moneda, maxLength: 5 });
@@ -728,7 +736,7 @@ function restaurarCopia() {
 const CERROS = '<svg class="cerros" viewBox="0 0 360 260" preserveAspectRatio="none" aria-hidden="true"><path d="M0 120C80 70 150 110 230 260H0z" fill="#17704F"/><path d="M190 260C240 120 300 70 360 40V260z" fill="#2B8559"/><path d="M0 230C60 150 160 150 270 260H0z" fill="#7FA62B"/></svg>';
 function vistaEntrada(...hijos) {
   $('entrada').innerHTML = CERROS;
-  $('entrada').append(el('div', { className: 'caja' }, marca(), el('h1', { textContent: negocio }), ...hijos));
+  $('entrada').append(el('div', { className: 'caja' }, ...marcaEntrada(), ...hijos));
   $('entrada').hidden = false;
 }
 const campoClave = nuevo => el('input', { type: 'password', autocomplete: nuevo ? 'new-password' : 'off', maxLength: 40 });

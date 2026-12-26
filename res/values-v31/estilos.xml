@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android 12 o superior muestra el icono al abrir la app: siempre sobre blanco. -->
+    <style name="Tema" parent="Tema.Base">
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/fondo_icono</item>
+    </style>
+</resources>
