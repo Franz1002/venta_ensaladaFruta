@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="fondo_icono">#0B5D45</color>
+    <style name="Tema" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:statusBarColor">#0B5D45</item>
+        <item name="android:navigationBarColor">#0B5D45</item>
+        <item name="android:colorAccent">#0B5D45</item>
+        <item name="android:windowBackground">@color/fondo_icono</item>
+    </style>
+</resources>

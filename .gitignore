@@ -1,0 +1,10 @@
+# Firma de la app: guardarla aparte, nunca subirla. Sin ella no se puede actualizar la app instalada.
+firma.jks
+firma.clave
+
+# Copias de seguridad con datos del negocio
+copia-*.json
+
+# Lo que genera compilar.sh
+build/
+*.apk
