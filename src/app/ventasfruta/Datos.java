@@ -20,7 +20,7 @@ import java.util.Map;
 public class Datos extends SQLiteOpenHelper {
 
     /** Cada cambio de tablas sube este numero y agrega su paso en onUpgrade (como una migracion). */
-    static final int VERSION = 2;
+    static final int VERSION = 3;
 
     public Datos(Context c) {
         super(c, "ventas.db", null, VERSION);
@@ -30,6 +30,7 @@ public class Datos extends SQLiteOpenHelper {
     public void onCreate(SQLiteDatabase db) {
         db.execSQL("CREATE TABLE config (clave TEXT PRIMARY KEY, valor TEXT NOT NULL)");
         crearTablasV2(db);
+        agregarMotivoV3(db);
     }
 
     @Override
@@ -40,6 +41,14 @@ public class Datos extends SQLiteOpenHelper {
                     + " SELECT id, 'I', dia, hora, total, items, anulada FROM ventas");
             db.execSQL("DROP TABLE ventas");
         }
+        if (antes < 3) {
+            agregarMotivoV3(db);
+        }
+    }
+
+    /** Por que se anulo un movimiento. */
+    private void agregarMotivoV3(SQLiteDatabase db) {
+        db.execSQL("ALTER TABLE movimientos ADD COLUMN motivo TEXT NOT NULL DEFAULT ''");
     }
 
     private void crearTablasV2(SQLiteDatabase db) {
@@ -91,15 +100,17 @@ public class Datos extends SQLiteOpenHelper {
                 "movimientos", null, valores("movimientos", new JSONObject(json)));
     }
 
-    public void anular(int id) {
+    /** No se borra: queda tachado en el historial, con su motivo, y deja de sumar. */
+    public void anular(int id, String motivo) {
         ContentValues v = new ContentValues();
         v.put("anulado", 1);
+        v.put("motivo", motivo);
         getWritableDatabase().update("movimientos", v, "id = ?", new String[]{String.valueOf(id)});
     }
 
     /** Movimientos entre dos dias, el mas reciente primero. proveedor 0 = todos. */
     public String movimientos(String desde, String hasta, int proveedor) throws JSONException {
-        return lista("SELECT m.id, m.tipo, m.dia, m.hora, m.monto, m.pago, m.nota, m.items, m.anulado,"
+        return lista("SELECT m.id, m.tipo, m.dia, m.hora, m.monto, m.pago, m.nota, m.items, m.anulado, m.motivo,"
                 + " COALESCE(p.nombre, c.nombre, '') AS nombre, COALESCE(p.color, c.color, '') AS color"
                 + " FROM movimientos m LEFT JOIN categorias c ON c.id = m.categoria"
                 + " LEFT JOIN proveedores p ON p.id = m.proveedor"
@@ -242,7 +253,7 @@ public class Datos extends SQLiteOpenHelper {
                 return new String[]{"nombre", "telefono", "color", "logo", "activo"};
             case "movimientos":
                 return new String[]{"tipo", "dia", "hora", "monto", "pago", "categoria", "proveedor",
-                        "nota", "items", "anulado"};
+                        "nota", "items", "anulado", "motivo"};
             default:
                 throw new IllegalArgumentException(tabla);
         }

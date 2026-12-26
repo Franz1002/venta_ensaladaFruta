@@ -121,8 +121,8 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public void anular(int id) {
-            datos.anular(id);
+        public void anular(int id, String motivo) {
+            datos.anular(id, motivo);
         }
 
         @JavascriptInterface

@@ -34,7 +34,10 @@ h2{font-size:16px;font-weight:700;margin:22px 4px 8px}
 .fila .n{flex:1;min-width:0;overflow-wrap:anywhere;word-break:break-word;padding-right:8px}
 .fila small{display:block;color:var(--suave);font-size:14px}
 .m{text-align:right;font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap}
-.anulado .n,.anulado .m,.anulado small{text-decoration:line-through;color:var(--suave)}
+.anulado .n,.anulado .m{text-decoration:line-through;color:var(--suave)}
+.anulado small.motivo{display:inline-block;width:100%;color:var(--rojo);font-weight:500}
+.opciones{display:flex;flex-wrap:wrap;margin:4px -4px 0}
+.opciones button{min-height:44px;margin:4px;padding:8px 14px;border-radius:22px;background:var(--tarjeta);border:2px solid var(--linea);font-weight:500}
 .chico{min-width:44px;min-height:44px;padding:0 0 0 14px;color:var(--rojo);font-weight:500}
 .punto{width:20px;height:20px;border-radius:6px;margin-right:12px;flex:none}
 .accion{display:flex;align-items:center;justify-content:center;text-align:center;width:100%;min-height:54px;margin-top:12px;border-radius:14px;background:var(--hoja);color:#fff;font-size:18px;font-weight:700;padding:6px 14px}

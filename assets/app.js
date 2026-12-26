@@ -120,7 +120,7 @@ function registrar(datos) {
     return false;
   }
   avisar((datos.tipo === 'I' ? 'Ingreso guardado: ' : 'Gasto guardado: ') + plata(datos.monto), 'Deshacer', () => {
-    Celular.anular(id); pintar(); avisar('Movimiento anulado');
+    Celular.anular(id, 'Deshecho al momento de guardar'); pintar(); avisar('Movimiento anulado');
   });
   return true;
 }
@@ -131,10 +131,23 @@ function filaMovimiento(m, conDia) {
   const detalle = [conDia ? diaCorto(m.dia) : '', m.hora, PAGOS[m.pago], m.nota].filter(Boolean).join(' · ');
   return el('div', { className: 'fila' + (m.anulado ? ' anulado' : '') },
     m.color && el('span', { className: 'punto', css: 'background:' + m.color }),
-    el('span', { className: 'n' }, que, detalle && el('small', { textContent: detalle })),
+    el('span', { className: 'n' }, que, detalle && el('small', { textContent: detalle }),
+      m.motivo && el('small', { className: 'motivo', textContent: 'Anulado: ' + m.motivo })),
     el('span', { className: 'm', textContent: (m.tipo === 'G' ? '−' : '') + plata(m.monto) }),
-    m.anulado ? null : el('button', { className: 'chico', textContent: 'Anular', onclick: () => confirmar(
-      '¿Anular ' + que + ' por ' + plata(m.monto) + '?', 'Anular', () => { Celular.anular(m.id); pintar(); }) }));
+    m.anulado ? null : el('button', { className: 'chico', textContent: 'Anular', onclick: () => pedirMotivo(m, que) }));
+}
+const MOTIVOS = { I: ['Monto equivocado', 'Registro repetido', 'El cliente canceló'], G: ['Monto equivocado', 'Registro repetido', 'Se devolvió la compra'] };
+function pedirMotivo(m, que) {
+  const motivo = el('input', { maxLength: 80, placeholder: 'Elige uno o escríbelo' });
+  const error = el('p', { className: 'error', hidden: true, textContent: 'Pon el motivo para poder anular.' });
+  abrir(el('h3', { textContent: '¿Anular ' + que + ' por ' + plata(m.monto) + '?' }), nota('Deja de sumar en los reportes, pero queda en el historial con su motivo.'),
+    el('div', { className: 'opciones' }, ...MOTIVOS[m.tipo].map(t => el('button', { textContent: t, onclick: () => { motivo.value = t; error.hidden = true; } }))),
+    el('label', {}, 'Motivo', motivo), error,
+    boton('Anular', () => {
+      const t = motivo.value.trim();
+      if (!t) { error.hidden = false; return; }
+      Celular.anular(m.id, t); cerrar(); pintar();
+    }, 'mal'), boton('Volver', cerrar, 'sec'));
 }
 function listaDelDia(tipo, texto) {
   const ms = movimientos(fecha(), fecha()).filter(m => m.tipo === tipo);
