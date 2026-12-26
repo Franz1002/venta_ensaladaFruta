@@ -65,6 +65,16 @@ function diaLargo(s) {
   return s === hoy() ? 'Hoy, ' + t : s === aDia(ayer) ? 'Ayer, ' + t : mayus(t);
 }
 const rangoMes = s => [s.substr(0, 7) + '-01', s.substr(0, 7) + '-31'];
+// La semana va de domingo a sabado, porque el conteo se hace los sabados.
+function rangoSemana(s) {
+  const d = deDia(s);
+  d.setDate(d.getDate() - d.getDay());
+  return [aDia(d), sumarDias(aDia(d), 6)];
+}
+function sumarDias(s, n) { const d = deDia(s); d.setDate(d.getDate() + n); return aDia(d); }
+const diasDeSemana = rango => [0, 1, 2, 3, 4, 5, 6].map(n => sumarDias(rango[0], n));
+const textoSemana = rango => escribir(rango[0], rango[0].substr(0, 7) === rango[1].substr(0, 7) ? { day: 'numeric' } : { day: 'numeric', month: 'long' }) +
+  ' al ' + escribir(rango[1], { day: 'numeric', month: 'long' });
 const rangoAnio = s => [s.substr(0, 4) + '-01-01', s.substr(0, 4) + '-12-31'];
 // tipo: 'date' o 'month'. Tocar la fila abre el calendario del celular.
 function calendario(valor, texto, tipo, alCambiar, resaltar) {
@@ -109,13 +119,13 @@ function marca() {
 }
 
 /* ---------- Registrar y anular ---------- */
+// Si se anota un dia anterior, la hora de ahora no significa nada: queda vacia.
+function horaPara(dia) { const d = new Date(); return dia === hoy() ? dos(d.getHours()) + ':' + dos(d.getMinutes()) : ''; }
 // datos: {tipo, monto, pago, categoria, proveedor, nota, items}. Devuelve true si se guardo.
 function registrar(datos) {
-  const d = new Date();
   let id;
   try {
-    id = Celular.registrar(JSON.stringify(Object.assign({
-      dia: fecha(), hora: fecha() === hoy() ? dos(d.getHours()) + ':' + dos(d.getMinutes()) : '' }, datos)));
+    id = Celular.registrar(JSON.stringify(Object.assign({ dia: fecha(), hora: horaPara(fecha()) }, datos)));
   } catch (e) {
     avisar('No se pudo guardar. Revisa el espacio del celular.');
     return false;
@@ -163,6 +173,8 @@ let elegida = null;                    // fecha elegida para registrar; null = h
 const fecha = () => elegida || hoy();
 const campoFecha = () => calendario(fecha(), diaLargo(fecha()), 'date', v => { elegida = v === hoy() ? null : v; pintar(); }, fecha() !== hoy());
 let carrito = {};                      // id de producto -> cantidad
+let semanaElegida = null;              // un dia de la semana que se esta anotando; null = esta semana
+let semanaEscrita = {};                // 'AAAA-MM-DD efectivo' -> texto; se conserva al cambiar de pantalla
 let montoEscrito = '', detalleEscrito = '';   // lo que se esta escribiendo sobrevive a un cambio de fecha
 let periodo = { tipo: 'dia', dia: hoy() };
 let anioGrafico = '', mesTocado = -1;
@@ -185,8 +197,9 @@ const PANTALLAS = {
 
   ingresos: { titulo: () => 'Ingresos', menu: 'ingresos', cuerpo: () => {
     const modo = modoIngreso(), modos = modosIngreso();
-    return [campoFecha(),
-      modos.length > 1 && segmentos(modos, modo, v => { Celular.guardar('modoIngreso', v); pintar(); }),
+    const elegir = segmentos(modos, modo, v => { Celular.guardar('modoIngreso', v); pintar(); });
+    if (modo === 'semana') return [elegir, ...formularioSemana()];
+    return [elegir, campoFecha(),
       ...(modo === 'dia' ? formularioGeneral() : [grilla()]),
       ...listaDelDia('I', 'Ingresos de este día')];
   }, pie: () => modoIngreso() === 'producto' ? cuentaProductos() : [] },
@@ -306,8 +319,8 @@ function ir(n, datos) {
   entrar();
 }
 function entrar() {
-  elegida = null; montoEscrito = ''; detalleEscrito = ''; mesTocado = -1; anioGrafico = hoy().substr(0, 4);
-  if (ruta.n === 'reportes') periodo = { tipo: periodo.tipo, dia: hoy() };
+  elegida = null; semanaElegida = null; montoEscrito = ''; detalleEscrito = ''; mesTocado = -1; anioGrafico = hoy().substr(0, 4);
+  if (ruta.n === 'reportes') periodo = ruta.dia ? { tipo: 'dia', dia: ruta.dia } : { tipo: periodo.tipo, dia: hoy() };
   $('aviso').hidden = true;
   pintar();
   $('cuerpo').scrollTop = 0;
@@ -325,7 +338,7 @@ function atras() {
 /* ---------- Ingresos ---------- */
 // El menu de productos esta apagado hasta que el negocio lo necesite (Otros, Ajustes).
 const usaProductos = () => Celular.leer('usarProductos') === 'si';
-const modosIngreso = () => [['dia', 'Un día']].concat(usaProductos() ? [['producto', 'Por producto']] : []);
+const modosIngreso = () => [['semana', 'Toda la semana'], ['dia', 'Un día']].concat(usaProductos() ? [['producto', 'Por producto']] : []);
 function modoIngreso() {
   const m = Celular.leer('modoIngreso'), modos = modosIngreso();
   return modos.some(x => x[0] === m) ? m : modos[0][0];
@@ -341,6 +354,57 @@ function formularioGeneral() {
       if (!c) { error.hidden = false; monto.focus(); return; }
       if (registrar({ tipo: 'I', monto: c, pago: pago })) { montoEscrito = ''; pintar(); }
     })];
+}
+// Un renglon por dia, con efectivo y QR, para anotar toda la semana de una vez.
+function formularioSemana() {
+  const rango = rangoSemana(semanaElegida || hoy()), dias = diasDeSemana(rango).filter(d => d <= hoy());
+  const anotado = {};
+  movimientos(rango[0], rango[1]).forEach(m => { if (m.tipo === 'I' && !m.anulado) anotado[m.dia] = (anotado[m.dia] || 0) + m.monto; });
+  const nombreDia = d => escribir(d, { weekday: 'long', day: 'numeric' });
+  const suma = el('span'), error = el('p', { className: 'error', hidden: true });
+  const campos = [];
+  dias.forEach(d => ['efectivo', 'qr'].forEach(pago => {
+    const clave = d + ' ' + pago;
+    const campo = el('input', { inputMode: 'decimal', placeholder: '0', value: semanaEscrita[clave] || '', aria: PAGOS[pago] + ' del ' + nombreDia(d),
+      oninput: () => { semanaEscrita[clave] = campo.value; error.hidden = true; sumar(); },
+      onkeydown: e => { if (e.key === 'Enter') { const s = campos[campos.findIndex(c => c.campo === campo) + 1]; if (s) s.campo.focus(); else campo.blur(); } } });
+    campos.push({ dia: d, pago: pago, clave: clave, campo: campo });
+  }));
+  const sumar = () => { suma.textContent = plata(campos.reduce((t, c) => t + aCentavos(c.campo.value), 0)); };
+  sumar();
+  const vacio = t => /^0*([.,]0*)?$/.test(t.trim());       // un 0 es un dia sin ventas
+  const guardar = () => {
+    const llenos = campos.filter(c => !vacio(c.campo.value)), malo = llenos.find(c => !aCentavos(c.campo.value));
+    if (malo || !llenos.length) {
+      fallo(error, malo ? 'Revisa el monto en ' + PAGOS[malo.pago] + ' del ' + nombreDia(malo.dia) + '. Usa solo números, por ejemplo 350 o 120.50' : 'Escribe al menos un monto.');
+      if (malo) malo.campo.focus();
+      return;
+    }
+    const lista = llenos.map(c => ({ tipo: 'I', dia: c.dia, hora: horaPara(c.dia), monto: aCentavos(c.campo.value), pago: c.pago }));
+    const anotar = () => {
+      let ids;
+      try { ids = JSON.parse(Celular.registrarVarios(JSON.stringify(lista))); } catch (e) { avisar('No se pudo guardar. Revisa el espacio del celular.'); return; }
+      campos.forEach(c => { delete semanaEscrita[c.clave]; });
+      pintar();
+      avisar('Ingresos guardados: ' + plata(lista.reduce((t, m) => t + m.monto, 0)), 'Deshacer', () => {
+        ids.forEach(id => Celular.anular(id, 'Deshecho al momento de guardar')); pintar(); avisar('Movimientos anulados');
+      });
+    };
+    const repetidos = dias.filter(d => anotado[d] && lista.some(m => m.dia === d));
+    if (!repetidos.length) { anotar(); return; }
+    confirmar('Ya habías anotado ' + repetidos.map(d => 'el ' + nombreDia(d) + ' (' + plata(anotado[d]) + ')').join(', ') + '. ¿Sumar también lo nuevo?', 'Sí, sumar', anotar);
+  };
+  return [
+    flechas('', calendario(semanaElegida || hoy(), mayus(textoSemana(rango)), 'date', v => { semanaElegida = v; pintar(); }), rango[1] < hoy(),
+      n => { semanaElegida = sumarDias(rango[0], 7 * n); pintar(); }),
+    el('div', { className: 'tarjeta semana' },
+      el('div', { className: 'renglon titulos' }, el('span'), el('b', { textContent: 'Efectivo' }), el('b', { textContent: 'QR' })),
+      ...dias.map(d => el('div', { className: 'renglon' },
+        el('button', { disabled: !anotado[d], onclick: () => ir('reportes', { dia: d }) }, mayus(nombreDia(d)), anotado[d] && el('small', { textContent: 'Anotado ' + plata(anotado[d]) })),
+        ...campos.filter(c => c.dia === d).map(c => c.campo)))),
+    el('div', { className: 'cuenta', css: 'padding:12px 4px 0' }, el('span', { textContent: 'Por guardar' }), suma), error,
+    boton('Guardar ingresos', guardar),
+    nota('Deja vacíos los días sin ventas. Toca un día ya anotado para ver el detalle o anularlo.')];
 }
 const lineas = () => productos.filter(p => carrito[p.id]).map(p => ({ id: p.id, nombre: p.nombre, precio: p.precio, cant: carrito[p.id] }));
 function cambiar(id, n) {
