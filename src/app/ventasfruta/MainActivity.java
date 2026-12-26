@@ -126,6 +126,21 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public int contarMovimientos() {
+            return datos.contarMovimientos();
+        }
+
+        /** Pide la contrasena aqui, no solo en la pantalla, porque no se puede deshacer. */
+        @JavascriptInterface
+        public boolean borrarMovimientos(String contrasena) throws GeneralSecurityException {
+            if (!clave.verificar(contrasena)) {
+                return false;
+            }
+            datos.borrarMovimientos();
+            return true;
+        }
+
+        @JavascriptInterface
         public String movimientos(String desde, String hasta, int proveedor) throws JSONException {
             return datos.movimientos(desde, hasta, proveedor);
         }

@@ -108,6 +108,18 @@ public class Datos extends SQLiteOpenHelper {
         getWritableDatabase().update("movimientos", v, "id = ?", new String[]{String.valueOf(id)});
     }
 
+    public int contarMovimientos() {
+        try (Cursor c = getReadableDatabase().rawQuery("SELECT COUNT(*) FROM movimientos", null)) {
+            c.moveToFirst();
+            return c.getInt(0);
+        }
+    }
+
+    /** Borra ingresos y gastos. Quedan productos, proveedores, tipos de gasto y ajustes. */
+    public void borrarMovimientos() {
+        getWritableDatabase().delete("movimientos", null, null);
+    }
+
     /** Movimientos entre dos dias, el mas reciente primero. proveedor 0 = todos. */
     public String movimientos(String desde, String hasta, int proveedor) throws JSONException {
         return lista("SELECT m.id, m.tipo, m.dia, m.hora, m.monto, m.pago, m.nota, m.items, m.anulado, m.motivo,"

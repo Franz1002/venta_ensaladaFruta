@@ -273,7 +273,9 @@ const PANTALLAS = {
       titulo('Ajustes'),
       tarjeta(fila('tienda', 'Nombre y logo', negocio, editarNegocio), fila('moneda', 'Moneda', moneda, editarMoneda),
         fila(oscuro ? 'sol' : 'luna', oscuro ? 'Usar modo claro' : 'Usar modo oscuro', '', cambiarTema),
-        fila('candado', 'Cambiar contraseña', '', cambiarClave), fila('candado', 'Bloquear ahora', '', mostrarEntrada))];
+        fila('candado', 'Cambiar contraseña', '', cambiarClave), fila('candado', 'Bloquear ahora', '', mostrarEntrada)),
+      titulo('Empezar de cero'),
+      tarjeta(fila('borrar', 'Borrar ingresos y gastos', 'Quedan productos, proveedores y ajustes', borrarMovimientos))];
   } }
 };
 const MENU = [['inicio', 'Inicio'], ['ingresos', 'Ingresos'], ['gastos', 'Gastos'], ['reportes', 'Reportes'], ['otros', 'Otros']];
@@ -582,6 +584,21 @@ function editarMoneda() {
     boton('Guardar', () => { Celular.guardar('moneda', simbolo.value.trim()); cargar(); cerrar(); pintar(); }));
 }
 function cambiarTema() { Celular.guardar('tema', Celular.leer('tema') === 'oscuro' ? 'claro' : 'oscuro'); cargar(); pintar(); }
+
+// Para entregar la app limpia despues de las pruebas.
+function borrarMovimientos() {
+  const n = Celular.contarMovimientos();
+  if (!n) { avisar('No hay ingresos ni gastos para borrar.'); return; }
+  const contra = campoClave(), error = mensaje();
+  abrir(el('h3', { textContent: '¿Borrar ' + cuantos(n, 'movimiento', 'movimientos') + '?' }),
+    nota('Se borran todos los ingresos y gastos, de todas las fechas. No se puede deshacer: si tienes dudas, guarda antes una copia de seguridad.'),
+    nota('Quedan los productos, proveedores, tipos de gasto, el logo y los ajustes.'),
+    el('label', {}, 'Escribe tu contraseña para confirmar', contra), error,
+    boton('Borrar todo', () => {
+      if (!Celular.borrarMovimientos(contra.value)) { contra.value = ''; fallo(error, 'Contraseña incorrecta.'); return; }
+      cerrar(); carrito = {}; pintar(); avisar('Listo, la app quedó sin ingresos ni gastos');
+    }, 'mal'), boton('Volver', cerrar, 'sec'));
+}
 
 /* ---------- Copia de seguridad ---------- */
 function copiaTerminada(ok) {           // la llama MainActivity.java
