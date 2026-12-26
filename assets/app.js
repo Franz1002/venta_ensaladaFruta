@@ -180,16 +180,16 @@ const PANTALLAS = {
       el('div', { className: 'accesos' },
         acceso('ingresos', 'sube', 'Ingresos', 'Registrar ventas'), acceso('gastos', 'recibo', 'Gastos', 'Registrar compras'),
         acceso('proveedores', 'proveedores', 'Proveedores', 'Control de proveedores'), acceso('reportes', 'reportes', 'Reportes', 'Ver ganancias'),
-        acceso('graficos', 'grafico', 'Gráficos', 'Meses altos y bajos'), acceso('productos', 'productos', 'Productos', 'Menú y precios'))];
+        acceso('graficos', 'grafico', 'Gráficos', 'Meses altos y bajos'), usaProductos() && acceso('productos', 'productos', 'Productos', 'Menú y precios'))];
   } },
 
   ingresos: { titulo: () => 'Ingresos', menu: 'ingresos', cuerpo: () => {
-    const modo = Celular.leer('modoIngreso') || 'general';
+    const modo = modoIngreso(), modos = modosIngreso();
     return [campoFecha(),
-      segmentos([['general', 'Monto general'], ['producto', 'Por producto']], modo, v => { Celular.guardar('modoIngreso', v); pintar(); }),
-      ...(modo === 'general' ? formularioGeneral() : [grilla()]),
+      modos.length > 1 && segmentos(modos, modo, v => { Celular.guardar('modoIngreso', v); pintar(); }),
+      ...(modo === 'dia' ? formularioGeneral() : [grilla()]),
       ...listaDelDia('I', 'Ingresos de este día')];
-  }, pie: () => Celular.leer('modoIngreso') === 'producto' ? cuentaProductos() : [] },
+  }, pie: () => modoIngreso() === 'producto' ? cuentaProductos() : [] },
 
   gastos: { titulo: () => 'Gastos', menu: 'gastos', cuerpo: () => {
     const cats = fichas('categorias'), mes = resumen(rangoMes(fecha())).gastos;
@@ -266,13 +266,16 @@ const PANTALLAS = {
     const oscuro = Celular.leer('tema') === 'oscuro', ultima = Celular.leer('ultimaCopia');
     return [
       tarjeta(fila('proveedores', 'Proveedores', '', () => ir('proveedores')), fila('grafico', 'Gráficos', '', () => ir('graficos')),
-        fila('productos', 'Productos y precios', '', () => ir('productos'))),
+        usaProductos() && fila('productos', 'Productos y precios', '', () => ir('productos'))),
       titulo('Copia de seguridad'),
       tarjeta(fila('copia', 'Guardar copia', ultima ? 'Última: ' + diaLargo(ultima) : 'Todavía no hiciste ninguna', guardarCopia),
         fila('restaurar', 'Restaurar una copia', 'Para pasar todo a otro celular', restaurarCopia)),
       nota('Los datos están solo en este celular. Guarda una copia cada semana y pásala a Drive o a la computadora.'),
       titulo('Ajustes'),
       tarjeta(fila('tienda', 'Nombre y logo', negocio, editarNegocio), fila('moneda', 'Moneda', moneda, editarMoneda),
+        fila('productos', 'Vender por producto', usaProductos() ? 'Encendido: se elige del menú' : 'Apagado: solo se anota el monto', () => {
+          Celular.guardar('usarProductos', usaProductos() ? '' : 'si'); pintar();
+        }),
         fila(oscuro ? 'sol' : 'luna', oscuro ? 'Usar modo claro' : 'Usar modo oscuro', '', cambiarTema),
         fila('candado', 'Cambiar contraseña', '', cambiarClave), fila('candado', 'Bloquear ahora', '', mostrarEntrada)),
       titulo('Empezar de cero'),
@@ -320,6 +323,13 @@ function atras() {
 }
 
 /* ---------- Ingresos ---------- */
+// El menu de productos esta apagado hasta que el negocio lo necesite (Otros, Ajustes).
+const usaProductos = () => Celular.leer('usarProductos') === 'si';
+const modosIngreso = () => [['dia', 'Un día']].concat(usaProductos() ? [['producto', 'Por producto']] : []);
+function modoIngreso() {
+  const m = Celular.leer('modoIngreso'), modos = modosIngreso();
+  return modos.some(x => x[0] === m) ? m : modos[0][0];
+}
 const botonesCobro = accion => el('div', { className: 'dos' }, boton('Efectivo', () => accion('efectivo')), boton('QR', () => accion('qr')));
 function formularioGeneral() {
   const monto = el('input', { className: 'grande', inputMode: 'decimal', placeholder: '0.00', value: montoEscrito, oninput: e => { montoEscrito = e.target.value; } });

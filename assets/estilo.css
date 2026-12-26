@@ -78,6 +78,7 @@ input::placeholder{color:var(--suave);opacity:.7}
 .balance .dos b{font-size:19px}
 .accesos{display:grid;grid-template-columns:1fr 1fr;grid-gap:10px}
 .accesos button{background:var(--tarjeta);border-radius:14px;padding:16px 14px;min-height:116px;display:flex;flex-direction:column;align-items:flex-start}
+.accesos button:last-child:nth-child(odd){grid-column:1/-1;min-height:0}
 .accesos .ico{width:28px;height:28px;color:var(--acento)}
 .accesos b{display:block;font-size:18px;margin-top:8px}
 .accesos small{color:var(--suave);font-size:14px}
