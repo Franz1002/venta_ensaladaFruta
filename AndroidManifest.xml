@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Sin permiso de INTERNET: la app no puede conectarse a ningun lado. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="app.ventasfruta" android:versionCode="3" android:versionName="2.1">
+    package="app.ventasfruta" android:versionCode="4" android:versionName="2.2">
     <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="34" />
     <application android:label="Snack Energía" android:icon="@mipmap/icono"
         android:theme="@style/Tema" android:allowBackup="false">

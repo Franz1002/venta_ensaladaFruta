@@ -98,6 +98,7 @@ function cargar() {
   moneda = Celular.leer('moneda') || 'Bs';
   negocio = Celular.leer('negocio') || 'Snack Energía';
   logo = Celular.leer('logo');
+  if (!Celular.leer('ultimaCopia') && !Celular.leer('contarDesde')) Celular.guardar('contarDesde', hoy());
   document.documentElement.setAttribute('data-tema', Celular.leer('tema') || 'claro');
 }
 function marca() {
@@ -170,7 +171,7 @@ const PANTALLAS = {
   inicio: { titulo: () => negocio, menu: 'inicio', cuerpo: () => {
     const r = resumen([hoy(), hoy()]);
     const acceso = (n, ico, nombre, detalle) => el('button', { onclick: () => ir(n) }, icono(ico), el('b', { textContent: nombre }), el('small', { textContent: detalle }));
-    return [
+    return [avisoCopia(),
       el('div', { className: 'balance' }, el('small', { textContent: 'Balance de hoy' }), el('div', { className: 'cifra', textContent: plata(r.ganancia) }),
         el('div', { className: 'dos' },
           el('div', {}, el('small', { textContent: 'Ingresos' }), el('b', { textContent: plata(r.ingresos) })),
@@ -267,7 +268,7 @@ const PANTALLAS = {
       tarjeta(fila('proveedores', 'Proveedores', '', () => ir('proveedores')), fila('grafico', 'Gráficos', '', () => ir('graficos')),
         fila('productos', 'Productos y precios', '', () => ir('productos'))),
       titulo('Copia de seguridad'),
-      tarjeta(fila('copia', 'Guardar copia', ultima ? 'Última: ' + diaLargo(ultima) : 'Todavía no hiciste ninguna', () => Celular.guardarCopia('copia-snack-' + hoy() + '.json')),
+      tarjeta(fila('copia', 'Guardar copia', ultima ? 'Última: ' + diaLargo(ultima) : 'Todavía no hiciste ninguna', guardarCopia),
         fila('restaurar', 'Restaurar una copia', 'Para pasar todo a otro celular', restaurarCopia)),
       nota('Los datos están solo en este celular. Guarda una copia cada semana y pásala a Drive o a la computadora.'),
       titulo('Ajustes'),
@@ -601,9 +602,22 @@ function borrarMovimientos() {
 }
 
 /* ---------- Copia de seguridad ---------- */
+const DIAS_SIN_COPIA = 7;
+// Se cuenta desde la ultima copia o, si nunca hubo, desde que se empezo a usar la app.
+function avisoCopia() {
+  const ultima = Celular.leer('ultimaCopia'), inicio = Celular.leer('contarDesde');
+  const desde = ultima > inicio ? ultima : inicio;
+  const dias = Math.round((deDia(hoy()) - deDia(desde)) / 86400000);
+  if (dias < DIAS_SIN_COPIA || !Celular.contarMovimientos()) return null;
+  return el('div', { className: 'recordar' },
+    el('b', { textContent: ultima ? 'Hace ' + dias + ' días que no guardas una copia' : 'Todavía no guardaste ninguna copia' }),
+    el('p', { textContent: 'Si el celular se pierde o se daña, se pierden las ventas.' }),
+    boton('Guardar copia ahora', guardarCopia));
+}
+const guardarCopia = () => Celular.guardarCopia('copia-snack-' + hoy() + '.json');
 function copiaTerminada(ok) {           // la llama MainActivity.java
   if (ok) { Celular.guardar('ultimaCopia', hoy()); pintar(); }
-  avisar(ok ? 'Copia guardada' : 'No se pudo guardar la copia. Prueba en otra carpeta.');
+  avisar(ok ? 'Copia guardada. Si quedó en este celular, pásala a Drive o a la computadora.' : 'No se pudo guardar la copia. Prueba en otra carpeta.');
 }
 function restaurarCopia() {
   const archivo = el('input', { type: 'file', accept: '*/*', onchange: () => {
@@ -616,6 +630,7 @@ function restaurarCopia() {
       confirmar('Esta copia tiene ' + cuantos(d.movimientos.length, 'movimiento', 'movimientos') + (ultimo ? ', el último del ' + escribir(ultimo, { day: 'numeric', month: 'long', year: 'numeric' }) : '') +
         '. Va a reemplazar todo lo que hay ahora en la app.', 'Reemplazar todo', () => {
         const ok = Celular.restaurar(lector.result);
+        if (ok) Celular.guardar('contarDesde', hoy());
         cargar(); carrito = {}; pintar();
         avisar(ok ? 'Copia restaurada' : 'No se pudo restaurar. Tus datos siguen como estaban.');
       });
