@@ -176,15 +176,16 @@ let carrito = {};                      // id de producto -> cantidad
 let semanaElegida = null;              // un dia de la semana que se esta anotando; null = esta semana
 let semanaEscrita = {};                // 'AAAA-MM-DD efectivo' -> texto; se conserva al cambiar de pantalla
 let montoEscrito = '', detalleEscrito = '';   // lo que se esta escribiendo sobrevive a un cambio de fecha
-let periodo = { tipo: 'dia', dia: hoy() };
+let periodo = { tipo: 'semana', dia: hoy() };
+let tipoReporte = 'semana';            // el que se eligio arriba; entrar al detalle de un dia no lo cambia
 let anioGrafico = '', mesTocado = -1;
 
 const PANTALLAS = {
   inicio: { titulo: () => negocio, menu: 'inicio', cuerpo: () => {
-    const r = resumen([hoy(), hoy()]);
+    const semana = rangoSemana(hoy()), r = resumen(semana);
     const acceso = (n, ico, nombre, detalle) => el('button', { onclick: () => ir(n) }, icono(ico), el('b', { textContent: nombre }), el('small', { textContent: detalle }));
     return [avisoCopia(),
-      el('div', { className: 'balance' }, el('small', { textContent: 'Balance de hoy' }), el('div', { className: 'cifra', textContent: plata(r.ganancia) }),
+      el('div', { className: 'balance' }, el('small', { textContent: 'Balance de esta semana, ' + textoSemana(semana) }), el('div', { className: 'cifra', textContent: plata(r.ganancia) }),
         el('div', { className: 'dos' },
           el('div', {}, el('small', { textContent: 'Ingresos' }), el('b', { textContent: plata(r.ingresos) })),
           el('div', {}, el('small', { textContent: 'Gastos' }), el('b', { textContent: plata(r.totalGastos) })))),
@@ -320,7 +321,7 @@ function ir(n, datos) {
 }
 function entrar() {
   elegida = null; semanaElegida = null; montoEscrito = ''; detalleEscrito = ''; mesTocado = -1; anioGrafico = hoy().substr(0, 4);
-  if (ruta.n === 'reportes') periodo = ruta.dia ? { tipo: 'dia', dia: ruta.dia } : { tipo: periodo.tipo, dia: hoy() };
+  if (ruta.n === 'reportes') periodo = ruta.dia ? { tipo: 'dia', dia: ruta.dia } : { tipo: tipoReporte, dia: hoy() };
   $('aviso').hidden = true;
   pintar();
   $('cuerpo').scrollTop = 0;
@@ -537,33 +538,39 @@ function flechas(texto, cal, haySiguiente, mover) {
 }
 const cuantos = (n, uno, varios) => n + ' ' + (n === 1 ? uno : varios);
 function cuerpoReporte() {
-  const { tipo, dia } = periodo, largo = { dia: 10, mes: 7, anio: 4 }[tipo];
-  const rango = tipo === 'dia' ? [dia, dia] : tipo === 'mes' ? rangoMes(dia) : rangoAnio(dia);
-  const nombre = tipo === 'dia' ? diaLargo(dia) : tipo === 'mes' ? mayus(escribir(dia, { month: 'long', year: 'numeric' })) : dia.substr(0, 4);
+  const { tipo, dia } = periodo, rango = { dia: [dia, dia], semana: rangoSemana(dia), mes: rangoMes(dia), anio: rangoAnio(dia) }[tipo];
+  const nombre = { dia: diaLargo(dia), semana: 'Semana del ' + textoSemana(rango), mes: mayus(escribir(dia, { month: 'long', year: 'numeric' })), anio: dia.substr(0, 4) }[tipo];
   const r = resumen(rango);
   const mover = n => {
     const d = deDia(dia);
-    if (tipo === 'dia') d.setDate(d.getDate() + n);
+    if (tipo === 'dia' || tipo === 'semana') d.setDate(d.getDate() + n * (tipo === 'dia' ? 1 : 7));
     else { d.setDate(1); d.setMonth(d.getMonth() + n * (tipo === 'mes' ? 1 : 12)); }
     periodo.dia = aDia(d); pintar();
   };
   const elegir = v => { periodo.dia = v.length === 7 ? v + '-01' : v; pintar(); };
-  const cal = tipo === 'dia' ? calendario(dia, nombre, 'date', elegir) : tipo === 'mes' ? calendario(dia.substr(0, 7), nombre, 'month', elegir) : null;
+  const cal = tipo === 'dia' || tipo === 'semana' ? calendario(dia, nombre, 'date', elegir) : tipo === 'mes' ? calendario(dia.substr(0, 7), nombre, 'month', elegir) : null;
   const ventas = r.productos.slice().sort((a, b) => b.total - a.total).map(p => [p.cant + ' × ' + p.nombre, p.total]);
   if (r.general) ventas.push(['Tienda en general', r.general]);
   const sinPago = r.pago('');
   const partes = [['Efectivo', r.pago('efectivo')], ['QR', r.pago('qr')]].concat(sinPago ? [['Sin especificar', sinPago]] : []);
 
+  let movs = tipo === 'dia' ? movimientos(dia, dia) : JSON.parse(Celular.agrupado(rango[0], rango[1], tipo === 'anio' ? 7 : 10)).reverse();
+  // En la semana salen todos los dias en orden, para notar si falta anotar alguno.
+  if (tipo === 'semana' && movs.length) {
+    movs = diasDeSemana(rango).filter(d => d <= hoy()).map(d => movs.find(m => m.periodo === d) || { periodo: d, ingresos: 0, gastos: 0, vacio: true });
+  }
+  const nombreDia = d => mayus(escribir(d, { weekday: 'long', day: 'numeric' }));
+  const detalle = tipo === 'semana' ? movs.filter(m => m.ingresos).map(m => [nombreDia(m.periodo), m.ingresos]) : r.productos.length ? ventas : [];
+
   const nombreCompleto = tipo === 'dia' ? mayus(escribir(dia, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })) : nombre;
   const bloque = (t, suma, filas) => ['', '*' + t + ': ' + plata(suma) + '*'].concat(filas.map(f => f[0] + ': ' + plata(f[1])));
   const texto = ['*' + negocio + '*', nombreCompleto].concat(
-    bloque('Ingresos', r.ingresos, ventas), r.ingresos ? ['', 'Forma de pago'].concat(partes.map(p => p[0] + ': ' + plata(p[1]))) : [],
+    bloque('Ingresos', r.ingresos, detalle), r.ingresos ? ['', 'Forma de pago'].concat(partes.map(p => p[0] + ': ' + plata(p[1]))) : [],
     bloque('Gastos', r.totalGastos, r.gastos.map(g => [g.nombre, g.total])), bloque('Ganancia neta', r.ganancia, [])).join('\n');
 
   const cuerpo = [
-    segmentos([['dia', 'Diario'], ['mes', 'Mensual'], ['anio', 'Anual']], tipo, v => { periodo.tipo = v; pintar(); }),
-    flechas(nombre, cal, dia.substr(0, largo) < hoy().substr(0, largo), mover)];
-  const movs = tipo === 'dia' ? movimientos(dia, dia) : JSON.parse(Celular.agrupado(rango[0], rango[1], tipo === 'mes' ? 10 : 7)).reverse();
+    segmentos([['dia', 'Diario'], ['semana', 'Semanal'], ['mes', 'Mensual'], ['anio', 'Anual']], tipo, v => { periodo.tipo = tipoReporte = v; pintar(); }),
+    flechas(nombre, cal, rango[1] < hoy(), mover)];
   if (!movs.length) return cuerpo.concat(el('p', { className: 'vacio', textContent: 'No hay movimientos en este periodo.' }));
 
   cuerpo.push(
@@ -574,18 +581,19 @@ function cuerpoReporte() {
         el('div', {}, el('span', { className: 'suave', textContent: 'Total de gastos' }), el('b', { textContent: plata(r.totalGastos) })))),
     boton('Compartir reporte', () => Celular.compartir(texto), 'sec'));
   const simple = (n, v) => el('div', { className: 'fila' }, el('span', { className: 'n', textContent: n }), el('span', { className: 'm', textContent: plata(v) }));
-  if (r.ingresos) cuerpo.push(titulo('Forma de pago'), tarjeta(...partes.map(p => simple(p[0], p[1]))), titulo('Ingresos'), tarjeta(...ventas.map(v => simple(v[0], v[1]))));
+  if (r.ingresos) cuerpo.push(titulo('Forma de pago'), tarjeta(...partes.map(p => simple(p[0], p[1]))));
+  if (r.productos.length) cuerpo.push(titulo('Ingresos'), tarjeta(...ventas.map(v => simple(v[0], v[1]))));
   if (r.gastos.length) cuerpo.push(titulo('Gastos'), ...r.gastos.map(g => el('div', { className: 'marcada', css: conColor(g.color) }, el('span', { textContent: g.nombre }), el('b', { className: 'm', textContent: plata(g.total) }))));
-  cuerpo.push(titulo('Historial de movimientos'));
+  cuerpo.push(titulo(tipo === 'semana' ? 'Día por día' : 'Historial de movimientos'));
   if (tipo === 'dia') cuerpo.push(tarjeta(...movs.map(m => filaMovimiento(m))));
   else {
-    cuerpo.push(nota(tipo === 'mes' ? 'Toca un día para ver el detalle.' : 'Toca un mes para ver el detalle.'),
+    cuerpo.push(nota(tipo === 'anio' ? 'Toca un mes para ver el detalle.' : 'Toca un día para ver el detalle.'),
       tarjeta(...movs.map(m => el('button', { className: 'fila', onclick: () => {
-        periodo = tipo === 'mes' ? { tipo: 'dia', dia: m.periodo } : { tipo: 'mes', dia: m.periodo + '-01' };
+        periodo = tipo === 'anio' ? { tipo: 'mes', dia: m.periodo + '-01' } : { tipo: 'dia', dia: m.periodo };
         pintar(); $('cuerpo').scrollTop = 0;
-      } }, el('span', { className: 'n' }, tipo === 'mes' ? mayus(escribir(m.periodo, { weekday: 'long', day: 'numeric' })) : mayus(nombreMes(m.periodo)),
-        el('small', { textContent: 'Ingresos ' + plata(m.ingresos) + ' · Gastos ' + plata(m.gastos) })),
-      el('span', { className: 'm', textContent: plata(m.ingresos - m.gastos) })))));
+      } }, el('span', { className: 'n' }, tipo === 'anio' ? mayus(nombreMes(m.periodo)) : nombreDia(m.periodo),
+        el('small', { textContent: [m.ingresos && 'Ingresos ' + plata(m.ingresos), m.gastos && 'Gastos ' + plata(m.gastos)].filter(Boolean).join(' · ') || 'Nada anotado' })),
+      m.vacio ? null : el('span', { className: 'm', textContent: plata(m.ingresos - m.gastos) })))));
   }
   return cuerpo;
 }
