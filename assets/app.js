@@ -107,6 +107,8 @@ function cargar() {
     { id: 3, nombre: 'Ensalada grande', precio: 0 }];
   moneda = Celular.leer('moneda') || 'Bs';
   negocio = Celular.leer('negocio') || NEGOCIO;
+  // Hasta la version 2.5 la imagen propia se guardaba chica y salia recortada: una sola vez se vuelve al logo original.
+  if (!Celular.leer('logoRevisado')) { Celular.guardar('logo', ''); Celular.guardar('logoRevisado', 'si'); }
   logo = Celular.leer('logo');
   if (!Celular.leer('ultimaCopia') && !Celular.leer('contarDesde')) Celular.guardar('contarDesde', hoy());
   document.documentElement.setAttribute('data-tema', Celular.leer('tema') || 'claro');
@@ -118,12 +120,12 @@ function marca() {
   return s;
 }
 
-// En la entrada va el logo completo, a todo el ancho sobre una franja blanca. Si el negocio puso otra imagen u otro nombre, se usa lo suyo.
+// En la entrada va el logo entero, a todo el ancho sobre una franja blanca. El original solo sirve con el nombre original.
 function marcaEntrada() {
-  if (logo || negocio !== NEGOCIO) return null;
+  if (!logo && negocio !== NEGOCIO) return null;
   const franja = el('div', { className: 'franja' });
   franja.innerHTML = '<svg viewBox="0 0 360 46" preserveAspectRatio="none" aria-hidden="true"><path d="M0 14C90 60 240-18 360 26V46H0z" fill="#0B5D45"/></svg>';
-  franja.prepend(el('img', { src: 'logo.webp', alt: negocio }));
+  franja.prepend(el('img', { src: logo || 'logo.webp', alt: negocio }));
   return franja;
 }
 
@@ -467,8 +469,8 @@ function logoDe(p, clase) {
   const k = 'logo ' + (clase || '');
   return p.logo ? el('img', { className: k, src: p.logo, alt: '' }) : el('span', { className: k, css: conColor(p.color), textContent: p.nombre.charAt(0).toUpperCase() });
 }
-// Boton que abre la galeria. Achica la foto a 256 px para que la app siga liviana.
-function elegirImagen(actual, alElegir) {
+// Boton que abre la galeria. Achica la foto (lado mayor en px) para que la app siga liviana.
+function elegirImagen(actual, alElegir, lado) {
   const vista = el('span');
   const mostrar = src => poner(vista, [src ? el('img', { className: 'logo', src: src, alt: '' }) : el('span', { className: 'logo', css: 'background:var(--linea)' }, icono('imagen'))]);
   const archivo = el('input', { type: 'file', accept: 'image/*', onchange: () => {
@@ -477,7 +479,7 @@ function elegirImagen(actual, alElegir) {
     lector.onload = () => {
       const img = new Image();
       img.onload = () => {
-        const e = Math.min(1, 256 / Math.max(img.width, img.height));
+        const e = Math.min(1, lado / Math.max(img.width, img.height));
         const c = el('canvas', { width: Math.max(1, Math.round(img.width * e)), height: Math.max(1, Math.round(img.height * e)) });
         const g = c.getContext('2d');
         g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
@@ -498,7 +500,7 @@ function editarProveedor(p) {
   const telefono = el('input', { type: 'tel', value: p ? p.telefono : '', maxLength: 20 });
   let color = p ? p.color : COLORES[4], imagen = p ? p.logo : '';
   ficha('proveedores', p ? 'Editar proveedor' : 'Nuevo proveedor',
-    [elegirImagen(imagen, s => { imagen = s; }), el('label', {}, 'Nombre del proveedor', nombre), el('label', {}, 'Número de teléfono', telefono),
+    [elegirImagen(imagen, s => { imagen = s; }, 256), el('label', {}, 'Nombre del proveedor', nombre), el('label', {}, 'Número de teléfono', telefono),
       el('label', { textContent: 'Color en los reportes' }), elegirColor(color, h => { color = h; })],
     () => ({ id: p ? p.id : 0, nombre: nombre.value.trim(), telefono: telefono.value.trim(), color: color, logo: imagen }), p);
 }
@@ -632,7 +634,7 @@ function editarProducto(p) {
 function editarNegocio() {
   const nombre = el('input', { value: negocio, maxLength: 30 });
   let imagen = logo;
-  abrir(el('h3', { textContent: 'Nombre y logo' }), elegirImagen(imagen, s => { imagen = s; }), el('label', {}, 'Nombre del negocio', nombre),
+  abrir(el('h3', { textContent: 'Nombre y logo' }), elegirImagen(imagen || 'logo.webp', s => { imagen = s; }, 1000), el('label', {}, 'Nombre del negocio', nombre),
     boton('Guardar', () => { Celular.guardar('negocio', nombre.value.trim()); Celular.guardar('logo', imagen); cargar(); cerrar(); pintar(); }),
     logo && boton('Volver al logo original', () => { Celular.guardar('logo', ''); cargar(); cerrar(); pintar(); }, 'sec'));
 }
@@ -704,8 +706,9 @@ const CERROS = '<svg class="cerros" viewBox="0 0 360 260" preserveAspectRatio="n
 function vistaEntrada(...hijos) {
   $('entrada').innerHTML = CERROS;
   const franja = marcaEntrada();
-  if (franja) $('entrada').append(franja, el('div', { className: 'caja bajo' }, ...hijos));
-  else $('entrada').append(el('div', { className: 'caja' }, marca(), el('h1', { textContent: negocio }), ...hijos));
+  const nombre = logo || !franja ? el('h1', { textContent: negocio }) : null;
+  if (franja) $('entrada').append(franja, el('div', { className: 'caja bajo' }, nombre, ...hijos));
+  else $('entrada').append(el('div', { className: 'caja' }, marca(), nombre, ...hijos));
   $('entrada').hidden = false;
 }
 const campoClave = nuevo => el('input', { type: 'password', autocomplete: nuevo ? 'new-password' : 'off', maxLength: 40 });
