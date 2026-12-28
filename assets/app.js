@@ -118,10 +118,13 @@ function marca() {
   return s;
 }
 
-// En la entrada va el logo completo. Si el negocio puso otra imagen u otro nombre, se usa lo suyo.
+// En la entrada va el logo completo, a todo el ancho sobre una franja blanca. Si el negocio puso otra imagen u otro nombre, se usa lo suyo.
 function marcaEntrada() {
-  if (!logo && negocio === NEGOCIO) return [el('div', { className: 'placa' }, el('img', { src: 'logo.webp', alt: negocio }))];
-  return [marca(), el('h1', { textContent: negocio })];
+  if (logo || negocio !== NEGOCIO) return null;
+  const franja = el('div', { className: 'franja' });
+  franja.innerHTML = '<svg viewBox="0 0 360 46" preserveAspectRatio="none" aria-hidden="true"><path d="M0 14C90 60 240-18 360 26V46H0z" fill="#0B5D45"/></svg>';
+  franja.prepend(el('img', { src: 'logo.webp', alt: negocio }));
+  return franja;
 }
 
 /* ---------- Registrar y anular ---------- */
@@ -700,7 +703,9 @@ function restaurarCopia() {
 const CERROS = '<svg class="cerros" viewBox="0 0 360 260" preserveAspectRatio="none" aria-hidden="true"><path d="M0 120C80 70 150 110 230 260H0z" fill="#17704F"/><path d="M190 260C240 120 300 70 360 40V260z" fill="#2B8559"/><path d="M0 230C60 150 160 150 270 260H0z" fill="#7FA62B"/></svg>';
 function vistaEntrada(...hijos) {
   $('entrada').innerHTML = CERROS;
-  $('entrada').append(el('div', { className: 'caja' }, ...marcaEntrada(), ...hijos));
+  const franja = marcaEntrada();
+  if (franja) $('entrada').append(franja, el('div', { className: 'caja bajo' }, ...hijos));
+  else $('entrada').append(el('div', { className: 'caja' }, marca(), el('h1', { textContent: negocio }), ...hijos));
   $('entrada').hidden = false;
 }
 const campoClave = nuevo => el('input', { type: 'password', autocomplete: nuevo ? 'new-password' : 'off', maxLength: 40 });
