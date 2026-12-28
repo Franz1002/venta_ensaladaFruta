@@ -77,10 +77,9 @@ const textoSemana = rango => escribir(rango[0], rango[0].substr(0, 7) === rango[
   ' al ' + escribir(rango[1], { day: 'numeric', month: 'long' });
 const rangoAnio = s => [s.substr(0, 4) + '-01-01', s.substr(0, 4) + '-12-31'];
 // tipo: 'date' o 'month'. Tocar la fila abre el calendario del celular.
-function calendario(valor, texto, tipo, alCambiar, resaltar) {
+function calendario(valor, texto, tipo, alCambiar) {
   const tope = tipo === 'month' ? hoy().substr(0, 7) : hoy();
-  return el('label', { className: 'fecha' + (resaltar ? ' otra' : '') }, icono('calendario'), el('b', { textContent: texto }),
-    resaltar !== undefined && el('u', { textContent: 'Cambiar' }),
+  return el('label', { className: 'fecha' }, icono('calendario'), el('b', { textContent: texto }),
     el('input', { type: tipo, max: tope, value: valor, aria: 'Elegir fecha', onchange: e => {
       const v = e.target.value || tope;
       alCambiar(v > tope ? tope : v);
@@ -178,10 +177,12 @@ function listaDelDia(tipo, texto) {
 let ruta = { n: 'inicio' }, camino = [];
 let elegida = null;                    // fecha elegida para registrar; null = hoy
 const fecha = () => elegida || hoy();
-const campoFecha = () => calendario(fecha(), diaLargo(fecha()), 'date', v => { elegida = v === hoy() ? null : v; pintar(); }, fecha() !== hoy());
+function campoFecha() {
+  const f = fecha(), cambiar = v => { elegida = v === hoy() ? null : v; pintar(); };
+  return flechas('', calendario(f, diaLargo(f), 'date', cambiar), f < hoy(), n => cambiar(sumarDias(f, n)), f !== hoy());
+}
 let carrito = {};                      // id de producto -> cantidad
-let semanaElegida = null;              // un dia de la semana que se esta anotando; null = esta semana
-let semanaEscrita = {};                // 'AAAA-MM-DD efectivo' -> texto; se conserva al cambiar de pantalla
+let viendoSemana = false, semanaElegida = null;   // semanaElegida: un dia de la semana que se mira; null = esta
 let montoEscrito = '', detalleEscrito = '';   // lo que se esta escribiendo sobrevive a un cambio de fecha
 let periodo = { tipo: 'semana', dia: hoy() };
 let tipoReporte = 'semana';            // el que se eligio arriba; entrar al detalle de un dia no lo cambia
@@ -204,9 +205,8 @@ const PANTALLAS = {
   } },
 
   ingresos: { titulo: () => 'Ingresos', menu: 'ingresos', cuerpo: () => {
-    const modo = modoIngreso(), modos = modosIngreso();
-    const elegir = segmentos(modos, modo, v => { Celular.guardar('modoIngreso', v); pintar(); });
-    if (modo === 'semana') return [elegir, ...formularioSemana()];
+    const modo = modoIngreso(), elegir = segmentos(MODOS_INGRESO, modo, elegirModo);
+    if (modo === 'semana') return [elegir, ...vistaSemana()];
     return [elegir, campoFecha(),
       ...(modo === 'dia' ? formularioGeneral() : [grilla()]),
       ...listaDelDia('I', 'Ingresos de este día')];
@@ -324,8 +324,8 @@ function ir(n, datos) {
   entrar();
 }
 function entrar() {
-  elegida = null; semanaElegida = null; montoEscrito = ''; detalleEscrito = ''; mesTocado = -1; anioGrafico = hoy().substr(0, 4);
-  if (ruta.n === 'reportes') periodo = ruta.dia ? { tipo: 'dia', dia: ruta.dia } : { tipo: tipoReporte, dia: hoy() };
+  elegida = null; viendoSemana = false; semanaElegida = null; montoEscrito = ''; detalleEscrito = ''; mesTocado = -1; anioGrafico = hoy().substr(0, 4);
+  if (ruta.n === 'reportes') periodo = { tipo: tipoReporte, dia: hoy() };
   $('aviso').hidden = true;
   pintar();
   $('cuerpo').scrollTop = 0;
@@ -341,11 +341,10 @@ function atras() {
 }
 
 /* ---------- Ingresos ---------- */
-const modosIngreso = () => [['dia', 'Un día'], ['producto', 'Por producto'], ['semana', 'Semana']];
-function modoIngreso() {
-  const m = Celular.leer('modoIngreso'), modos = modosIngreso();
-  return modos.some(x => x[0] === m) ? m : modos[0][0];
-}
+const MODOS_INGRESO = [['dia', 'Un día'], ['producto', 'Por producto'], ['semana', 'Semana']];
+// Al entrar abre en Un dia o Por producto, el ultimo usado. Semana es solo para mirar.
+const modoIngreso = () => viendoSemana ? 'semana' : Celular.leer('modoIngreso') === 'producto' ? 'producto' : 'dia';
+function elegirModo(v) { viendoSemana = v === 'semana'; if (!viendoSemana) Celular.guardar('modoIngreso', v); pintar(); }
 const botonesCobro = accion => el('div', { className: 'dos' }, boton('Efectivo', () => accion('efectivo')), boton('QR', () => accion('qr')));
 function formularioGeneral() {
   const monto = el('input', { className: 'grande', inputMode: 'decimal', placeholder: '0.00', value: montoEscrito, oninput: e => { montoEscrito = e.target.value; } });
@@ -358,56 +357,26 @@ function formularioGeneral() {
       if (registrar({ tipo: 'I', monto: c, pago: pago })) { montoEscrito = ''; pintar(); }
     })];
 }
-// Un renglon por dia, con efectivo y QR, para anotar toda la semana de una vez.
-function formularioSemana() {
-  const rango = rangoSemana(semanaElegida || hoy()), dias = diasDeSemana(rango).filter(d => d <= hoy());
-  const anotado = {};
-  movimientos(rango[0], rango[1]).forEach(m => { if (m.tipo === 'I' && !m.anulado) anotado[m.dia] = (anotado[m.dia] || 0) + m.monto; });
-  const nombreDia = d => escribir(d, { weekday: 'long', day: 'numeric' });
-  const suma = el('span'), error = el('p', { className: 'error', hidden: true });
-  const campos = [];
-  dias.forEach(d => ['efectivo', 'qr'].forEach(pago => {
-    const clave = d + ' ' + pago;
-    const campo = el('input', { inputMode: 'decimal', placeholder: '0', value: semanaEscrita[clave] || '', aria: PAGOS[pago] + ' del ' + nombreDia(d),
-      oninput: () => { semanaEscrita[clave] = campo.value; error.hidden = true; sumar(); },
-      onkeydown: e => { if (e.key === 'Enter') { const s = campos[campos.findIndex(c => c.campo === campo) + 1]; if (s) s.campo.focus(); else campo.blur(); } } });
-    campos.push({ dia: d, pago: pago, clave: clave, campo: campo });
-  }));
-  const sumar = () => { suma.textContent = plata(campos.reduce((t, c) => t + aCentavos(c.campo.value), 0)); };
-  sumar();
-  const vacio = t => /^0*([.,]0*)?$/.test(t.trim());       // un 0 es un dia sin ventas
-  const guardar = () => {
-    const llenos = campos.filter(c => !vacio(c.campo.value)), malo = llenos.find(c => !aCentavos(c.campo.value));
-    if (malo || !llenos.length) {
-      fallo(error, malo ? 'Revisa el monto en ' + PAGOS[malo.pago] + ' del ' + nombreDia(malo.dia) + '. Usa solo números, por ejemplo 350 o 120.50' : 'Escribe al menos un monto.');
-      if (malo) malo.campo.focus();
-      return;
-    }
-    const lista = llenos.map(c => ({ tipo: 'I', dia: c.dia, hora: horaPara(c.dia), monto: aCentavos(c.campo.value), pago: c.pago }));
-    const anotar = () => {
-      let ids;
-      try { ids = JSON.parse(Celular.registrarVarios(JSON.stringify(lista))); } catch (e) { avisar('No se pudo guardar. Revisa el espacio del celular.'); return; }
-      campos.forEach(c => { delete semanaEscrita[c.clave]; });
-      pintar();
-      avisar('Ingresos guardados: ' + plata(lista.reduce((t, m) => t + m.monto, 0)), 'Deshacer', () => {
-        ids.forEach(id => Celular.anular(id, 'Deshecho al momento de guardar')); pintar(); avisar('Movimientos anulados');
-      });
-    };
-    const repetidos = dias.filter(d => anotado[d] && lista.some(m => m.dia === d));
-    if (!repetidos.length) { anotar(); return; }
-    confirmar('Ya habías anotado ' + repetidos.map(d => 'el ' + nombreDia(d) + ' (' + plata(anotado[d]) + ')').join(', ') + '. ¿Sumar también lo nuevo?', 'Sí, sumar', anotar);
-  };
+// Se arma sola con lo anotado cada dia: ingresos, gastos y ganancia.
+function vistaSemana() {
+  const rango = rangoSemana(semanaElegida || hoy());
+  const datos = JSON.parse(Celular.agrupado(rango[0], rango[1], 10));
+  // Un dia sin nada anotado lleva rayas; asi se distingue de un dia con 0 de gasto.
+  const celdas = (i, g) => [i, g, i - g].map(c => el('td', { textContent: i || g ? plata(c).replace(moneda + '\u00a0', '') : '—' }));
+  const suma = campo => datos.reduce((t, d) => t + d[campo], 0);
   return [
     flechas('', calendario(semanaElegida || hoy(), mayus(textoSemana(rango)), 'date', v => { semanaElegida = v; pintar(); }), rango[1] < hoy(),
       n => { semanaElegida = sumarDias(rango[0], 7 * n); pintar(); }),
-    el('div', { className: 'tarjeta semana' },
-      el('div', { className: 'renglon titulos' }, el('span'), el('b', { textContent: 'Efectivo' }), el('b', { textContent: 'QR' })),
-      ...dias.map(d => el('div', { className: 'renglon' },
-        el('button', { disabled: !anotado[d], onclick: () => ir('reportes', { dia: d }) }, mayus(nombreDia(d)), anotado[d] && el('small', { textContent: 'Anotado ' + plata(anotado[d]) })),
-        ...campos.filter(c => c.dia === d).map(c => c.campo)))),
-    el('div', { className: 'cuenta', css: 'padding:12px 4px 0' }, el('span', { textContent: 'Por guardar' }), suma), error,
-    boton('Guardar ingresos', guardar),
-    nota('Deja vacíos los días sin ventas. Toca un día ya anotado para ver el detalle o anularlo.')];
+    el('div', { className: 'tarjeta semana' }, el('table', {},
+      el('thead', {}, el('tr', {}, ...['Día', 'Ingresos', 'Gastos', 'Ganancia'].map(t => el('th', { textContent: t })))),
+      el('tbody', {}, ...diasDeSemana(rango).map(dia => {
+        const d = datos.find(x => x.periodo === dia) || { ingresos: 0, gastos: 0 }, futuro = dia > hoy();
+        return el('tr', { className: futuro ? 'futuro' : '', onclick: futuro ? null : () => { elegida = dia === hoy() ? null : dia; viendoSemana = false; pintar(); } },
+          el('td', { textContent: mayus(escribir(dia, { weekday: 'long', day: 'numeric' })) }), ...celdas(d.ingresos, d.gastos));
+      })),
+      el('tfoot', {}, el('tr', {}, el('td', { textContent: 'Total' }), ...celdas(suma('ingresos'), suma('gastos')))))),
+    nota('Se llena sola con lo que anotas cada día. Montos en ' + moneda + '.'),
+    nota('Si te faltó un día, tócalo para anotarlo.')];
 }
 const lineas = () => productos.filter(p => carrito[p.id]).map(p => ({ id: p.id, nombre: p.nombre, precio: p.precio, cant: carrito[p.id] }));
 function cambiar(id, n) {
@@ -533,8 +502,8 @@ function editarProveedor(p) {
 
 /* ---------- Reportes ---------- */
 // Flechas para cambiar de periodo. cal: calendario para elegir directo; si es null se muestra el texto.
-function flechas(texto, cal, haySiguiente, mover) {
-  return el('div', { className: 'periodo' }, el('button', { textContent: '‹', aria: 'Anterior', onclick: () => mover(-1) }),
+function flechas(texto, cal, haySiguiente, mover, resaltar) {
+  return el('div', { className: 'periodo' + (resaltar ? ' otra' : '') }, el('button', { textContent: '‹', aria: 'Anterior', onclick: () => mover(-1) }),
     cal || el('div', { className: 'fecha' }, el('b', { textContent: texto })),
     el('button', { textContent: '›', aria: 'Siguiente', disabled: !haySiguiente, onclick: () => mover(1) }));
 }

@@ -60,13 +60,12 @@ input::placeholder{color:var(--suave);opacity:.7}
 .fecha{position:relative;display:flex;align-items:center;margin:0;min-height:52px;background:var(--tarjeta);border-radius:14px;padding:6px 14px}
 .fecha .ico{margin-right:12px;color:var(--acento)}
 .fecha b{flex:1;font-weight:500}
-.fecha u{color:var(--acento);text-decoration:none;font-weight:700;padding-left:8px}
 .fecha input{position:absolute;top:0;left:0;width:100%;height:100%;margin:0;opacity:0}
-.fecha.otra{background:var(--sol);color:#1B2620}
-.fecha.otra .ico,.fecha.otra u{color:#1B2620}
 .periodo{display:flex;align-items:center;background:var(--tarjeta);border-radius:14px}
 .periodo>button{width:52px;height:54px;font-size:28px;text-align:center;flex:none}
 .periodo>button:disabled{opacity:.25}
+.periodo.otra{background:var(--sol);color:#1B2620}
+.periodo.otra .ico{color:#1B2620}
 .periodo .fecha{flex:1;justify-content:center;text-align:center;background:none;padding:6px 0}
 
 /* Inicio */
@@ -86,17 +85,13 @@ input::placeholder{color:var(--suave);opacity:.7}
 .recordar b{font-size:17px}
 .recordar p{margin-top:2px}
 
-/* Ingresos de toda la semana */
-.semana{margin-top:10px;padding:6px 12px}
-.renglon{display:flex;align-items:center;padding:5px 0;border-bottom:1px solid var(--linea)}
-.renglon:last-child{border:0}
-.renglon>:first-child{flex:1 1 104px;min-width:0;min-height:48px;padding:0;overflow-wrap:anywhere}
-.renglon>:first-child:disabled{color:inherit}
-.renglon small{display:block;color:var(--acento);font-size:13px;font-weight:500}
-.renglon input,.renglon>b{flex:0 1 98px;min-width:0;margin:0 0 0 8px;text-align:right}
-.renglon input{height:48px;padding:0 10px;font-variant-numeric:tabular-nums}
-.renglon.titulos>:first-child{min-height:0}
-.renglon.titulos>b{font-size:14px;font-weight:500;color:var(--suave);padding-right:10px}
+/* La semana, dia por dia */
+.semana{margin-top:10px}
+.semana table{font-size:15px}
+.semana tbody tr:active{opacity:.6}
+.semana td{padding-top:13px;padding-bottom:13px}
+.semana .futuro{color:var(--suave);opacity:.6}
+.semana tfoot td{font-weight:700;border-top:2px solid var(--tinta)}
 
 /* Venta por producto */
 .grilla{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));grid-gap:10px;margin-top:10px}

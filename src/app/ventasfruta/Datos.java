@@ -100,23 +100,6 @@ public class Datos extends SQLiteOpenHelper {
                 "movimientos", null, valores("movimientos", new JSONObject(json)));
     }
 
-    /** Guarda varios movimientos juntos: o entran todos o ninguno. Devuelve sus id. */
-    public String registrarVarios(String json) throws JSONException {
-        JSONArray lista = new JSONArray(json);
-        JSONArray ids = new JSONArray();
-        SQLiteDatabase db = getWritableDatabase();
-        db.beginTransaction();
-        try {
-            for (int i = 0; i < lista.length(); i++) {
-                ids.put(registrar(lista.getJSONObject(i).toString()));
-            }
-            db.setTransactionSuccessful();
-        } finally {
-            db.endTransaction();
-        }
-        return ids.toString();
-    }
-
     /** No se borra: queda tachado en el historial, con su motivo, y deja de sumar. */
     public void anular(int id, String motivo) {
         ContentValues v = new ContentValues();

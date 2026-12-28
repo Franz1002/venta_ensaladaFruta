@@ -121,11 +121,6 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public String registrarVarios(String json) throws JSONException {
-            return datos.registrarVarios(json);
-        }
-
-        @JavascriptInterface
         public void anular(int id, String motivo) {
             datos.anular(id, motivo);
         }
