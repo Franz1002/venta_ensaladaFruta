@@ -298,7 +298,7 @@ const PANTALLAS = {
       titulo('Ajustes'),
       tarjeta(fila('tienda', 'Nombre y logo', negocio, editarNegocio), fila('moneda', 'Moneda', moneda, editarMoneda),
         fila(oscuro ? 'sol' : 'luna', oscuro ? 'Usar modo claro' : 'Usar modo oscuro', '', cambiarTema),
-        fila('candado', 'Cambiar contraseña', '', cambiarClave), fila('candado', 'Bloquear ahora', '', mostrarEntrada)),
+        fila('candado', 'Cambiar contraseña', '', cambiarClave), fila('salir', 'Cerrar sesión', 'Vuelve a pedir la contraseña', mostrarEntrada)),
       titulo('Empezar de cero'),
       tarjeta(fila('borrar', 'Borrar ingresos y gastos', 'Quedan productos, proveedores y ajustes', borrarMovimientos))];
   } }
